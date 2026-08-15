@@ -1,0 +1,98 @@
+services:
+
+  elasticsearch-1:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: elastic-tp1-node1
+    environment:
+      - node.name=es-node-1
+      - cluster.name=projet_elk-cluster
+      - discovery.seed_hosts=elasticsearch-2
+      - cluster.initial_master_nodes=es-node-1,es-node-2
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - es-data-1:/usr/share/elasticsearch/data
+    networks:
+      - elastic-net
+
+  elasticsearch-2:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: elastic-tp1-node2
+    environment:
+      - node.name=es-node-2
+      - cluster.name=projet_elk-cluster
+      - discovery.seed_hosts=elasticsearch-1
+      - cluster.initial_master_nodes=es-node-1,es-node-2
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9201:9200"
+    volumes:
+      - es-data-2:/usr/share/elasticsearch/data
+    networks:
+      - elastic-net
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.0
+    container_name: kibana-tp1
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch-1:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch-1
+      - elasticsearch-2
+    networks:
+      - elastic-net
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.0
+    container_name: logstash-tp1
+    ports:
+      - "5044:5044"
+    volumes:
+      - ./logstash/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+    depends_on:
+      - elasticsearch-1
+      - elasticsearch-2
+    networks:
+      - elastic-net
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.15.0
+    container_name: filebeat-tp1
+    user: root
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ./logs:/logs:ro
+      - filebeat-data:/usr/share/filebeat/data
+    depends_on:
+      - logstash
+    networks:
+      - elastic-net
+    restart: unless-stopped
+
+  generator:
+    image: python:3.12-slim
+    container_name: generator-tp1
+    working_dir: /app
+    command: python generate_events.py
+    volumes:
+      - ./generator:/app
+      - ./logs:/app/logs
+    networks:
+      - elastic-net
+    restart: unless-stopped
+
+
+volumes:
+  es-data-1:
+  es-data-2:
+  filebeat-data:
+
+
+networks:
+  elastic-net:
+    driver: bridge

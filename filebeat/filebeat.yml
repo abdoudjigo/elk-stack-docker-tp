@@ -1,0 +1,25 @@
+filebeat.inputs:
+  - type: log
+    enabled: true
+    paths:
+      - /logs/login.log
+      - /logs/quiz.log
+    fields:
+      format: text
+    fields_under_root: true
+    scan_frequency: 1s
+
+  - type: log
+    enabled: true
+    paths:
+      - /logs/course_viewed.json
+      - /logs/video_watched.json
+    json.keys_under_root: true
+    json.add_error_key: true
+    fields:
+      format: json
+    fields_under_root: true
+    scan_frequency: 1s
+
+output.logstash:
+  hosts: ["logstash:5044"]
